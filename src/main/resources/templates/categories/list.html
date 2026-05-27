@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>品类管理</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4"><a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a></li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="page-title mb-0"><i class="bi bi-grid"></i> 品类管理</h3>
+                    <a href="/categories/add" class="btn btn-primary"><i class="bi bi-plus-lg"></i> 添加品类</a>
+                </div>
+
+                <div class="table-container">
+                    <div th:if="${#lists.isEmpty(categories)}" class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>暂无品类，请先添加品类</p>
+                    </div>
+                    <table th:if="${!#lists.isEmpty(categories)}" class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>品类名称</th>
+                                <th>描述</th>
+                                <th class="text-end">预警阈值</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="cat : ${categories}">
+                                <td th:text="${cat.id}">1</td>
+                                <td><strong th:text="${cat.name}">-</strong></td>
+                                <td th:text="${cat.description ?: '-'}">-</td>
+                                <td class="text-end" th:text="${cat.minStockThreshold != null ? cat.minStockThreshold : '-'}">-</td>
+                                <td th:text="${#temporals.format(cat.createTime, 'yyyy-MM-dd HH:mm')}">-</td>
+                                <td>
+                                    <a th:href="@{/categories/edit/{id}(id=${cat.id})}" class="btn btn-sm btn-outline-primary">编辑</a>
+                                    <a th:href="@{/categories/delete/{id}(id=${cat.id})}" class="btn btn-sm btn-outline-danger"
+                                       onclick="return confirm('确定删除品类「'+this.getAttribute('data-name')+'」吗？')"
+                                       th:attr="data-name=${cat.name}">删除</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

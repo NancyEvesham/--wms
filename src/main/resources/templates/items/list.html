@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物品管理</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4"><a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a></li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="page-title mb-0"><i class="bi bi-box-seam"></i> 物品管理</h3>
+                    <a href="/items/add" class="btn btn-primary"><i class="bi bi-plus-lg"></i> 添加物品</a>
+                </div>
+
+                <!-- 搜索栏 -->
+                <form class="search-bar row g-2" method="get" action="/items">
+                    <div class="col-md-5">
+                        <input type="text" name="keyword" class="form-control" placeholder="搜索编号/名称/品牌..."
+                               th:value="${keyword}">
+                    </div>
+                    <div class="col-md-4">
+                        <select name="categoryId" class="form-select">
+                            <option value="">全部品类</option>
+                            <option th:each="cat : ${categories}" th:value="${cat.id}"
+                                    th:text="${cat.name}"
+                                    th:selected="${categoryId != null && categoryId == cat.id}">-</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search"></i> 搜索</button>
+                    </div>
+                </form>
+
+                <!-- 批量操作栏 -->
+                <div id="batchBar" class="d-flex align-items-center gap-2 py-2 px-3 mt-2 bg-light rounded border" style="display:none;">
+                    <span class="me-2">已选择 <strong id="selectedCount">0</strong> 项</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="openBatchCategoryModal()">
+                        <i class="bi bi-grid"></i> 批量设置品类
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearSelection()">
+                        <i class="bi bi-x-lg"></i> 取消选择
+                    </button>
+                </div>
+
+                <!-- 物品列表 -->
+                <div class="table-container">
+                    <div th:if="${#lists.isEmpty(items)}" class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>暂无物品记录</p>
+                    </div>
+                    <div th:if="${!#lists.isEmpty(items)}" class="table-responsive">
+                        <table class="table table-hover table-sm items-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="text-nowrap" style="width:40px;">
+                                        <input type="checkbox" id="selectAll" class="form-check-input" onchange="toggleSelectAll(this)">
+                                    </th>
+                                    <th class="text-nowrap">物品编号</th>
+                                    <th class="text-nowrap col-name">名称</th>
+                                    <th class="text-nowrap col-spec">规格</th>
+                                    <th class="text-nowrap">单位</th>
+                                    <th class="text-nowrap col-code">捏合码</th>
+                                    <th class="text-nowrap col-cert">注册证号</th>
+                                    <th class="text-nowrap col-batch">批号</th>
+                                    <th class="text-nowrap">有效期</th>
+                                    <th class="text-nowrap">品类</th>
+                                    <th class="text-nowrap text-end">单价(元)</th>
+                                    <th class="text-nowrap text-end">库存</th>
+                                    <th class="text-nowrap text-end">预警阈值</th>
+                                    <th class="text-nowrap">更新时间</th>
+                                    <th class="text-nowrap col-actions">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="item : ${items}">
+                                    <td>
+                                        <input type="checkbox" class="form-check-input item-checkbox" th:value="${item.id}" onchange="updateBatchBar()">
+                                    </td>
+                                    <td class="text-nowrap"><code th:text="${item.itemCode}">-</code></td>
+                                    <td class="text-nowrap col-name" style="max-width:160px;">
+                                        <a th:href="@{/items/detail/{id}(id=${item.id})}" th:text="${item.name}"
+                                           th:title="${item.name}"
+                                           class="d-inline-block text-truncate align-bottom" style="max-width:150px;">-</a>
+                                    </td>
+                                    <td class="text-nowrap col-spec" style="max-width:120px;">
+                                        <span th:text="${item.specification ?: '-'}"
+                                              th:title="${item.specification}"
+                                              class="d-inline-block text-truncate align-bottom" style="max-width:110px;">-</span>
+                                    </td>
+                                    <td class="text-nowrap" th:text="${item.unit ?: '-'}">-</td>
+                                    <td class="text-nowrap col-code" style="max-width:120px;">
+                                        <span th:text="${item.compositeCode ?: '-'}"
+                                              th:title="${item.compositeCode}"
+                                              class="d-inline-block text-truncate align-bottom" style="max-width:110px;">-</span>
+                                    </td>
+                                    <td class="text-nowrap col-cert" style="max-width:150px;">
+                                        <span th:text="${item.registrationCertNo ?: '-'}"
+                                              th:title="${item.registrationCertNo}"
+                                              class="d-inline-block text-truncate align-bottom" style="max-width:140px;">-</span>
+                                    </td>
+                                    <td class="text-nowrap col-batch" style="max-width:110px;">
+                                        <span th:text="${item.batchNo ?: '-'}"
+                                              th:title="${item.batchNo}"
+                                              class="d-inline-block text-truncate align-bottom" style="max-width:100px;">-</span>
+                                    </td>
+                                    <td class="text-nowrap" th:text="${item.expirationDate ?: '-'}">-</td>
+                                    <td class="text-nowrap" th:text="${item.category?.name ?: '未分类'}">-</td>
+                                    <td class="text-nowrap text-end" th:text="${#numbers.formatDecimal(item.price, 0, 'COMMA', 2, 'POINT')}">0.00</td>
+                                    <td class="text-nowrap text-end">
+                                        <span class="badge" th:classappend="${item.stock <= item.minStockThreshold} ? 'badge-stock-low' : 'badge-stock-ok'"
+                                              th:text="${item.stock}">0</span>
+                                    </td>
+                                    <td class="text-nowrap text-end" th:text="${item.minStockThreshold}">10</td>
+                                    <td class="text-nowrap" th:text="${#temporals.format(item.updateTime, 'MM-dd HH:mm')}">-</td>
+                                    <td class="text-nowrap col-actions">
+                                        <a th:href="@{/items/detail/{id}(id=${item.id})}" class="btn btn-sm btn-outline-info">详情</a>
+                                        <a th:href="@{/items/edit/{id}(id=${item.id})}" class="btn btn-sm btn-outline-primary">编辑</a>
+                                        <a th:href="@{/items/delete/{id}(id=${item.id})}" class="btn btn-sm btn-outline-danger"
+                                           onclick="return confirm('确定删除物品「'+this.getAttribute('data-name')+'」吗？\n关联的出入库记录也会被删除。')"
+                                           th:attr="data-name=${item.name}">删除</a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 批量设置品类模态框 -->
+    <div class="modal fade" id="batchCategoryModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-grid"></i> 批量设置品类</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>将为 <strong id="modalSelectedCount">0</strong> 个物品设置品类：</p>
+                    <select id="batchCategoryId" class="form-select">
+                        <option value="">未分类（清除品类）</option>
+                        <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name}">-</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="submitBatchCategory()">确认设置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script>
+        function toggleSelectAll(el) {
+            document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = el.checked);
+            updateBatchBar();
+        }
+
+        function updateBatchBar() {
+            var checked = document.querySelectorAll('.item-checkbox:checked');
+            var count = checked.length;
+            var bar = document.getElementById('batchBar');
+            var selectAll = document.getElementById('selectAll');
+            var allCbs = document.querySelectorAll('.item-checkbox');
+
+            document.getElementById('selectedCount').textContent = count;
+            bar.style.display = count > 0 ? '' : 'none';
+            selectAll.checked = count > 0 && count === allCbs.length;
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.item-checkbox').forEach(cb => cb.checked = false);
+            document.getElementById('selectAll').checked = false;
+            updateBatchBar();
+        }
+
+        function openBatchCategoryModal() {
+            var checked = document.querySelectorAll('.item-checkbox:checked');
+            if (checked.length === 0) return;
+            document.getElementById('modalSelectedCount').textContent = checked.length;
+            var modal = new bootstrap.Modal(document.getElementById('batchCategoryModal'));
+            modal.show();
+        }
+
+        function submitBatchCategory() {
+            var checked = document.querySelectorAll('.item-checkbox:checked');
+            var ids = [];
+            checked.forEach(cb => ids.push(cb.value));
+            var categoryId = document.getElementById('batchCategoryId').value;
+
+            var formData = new URLSearchParams();
+            ids.forEach(id => formData.append('ids', id));
+            formData.append('categoryId', categoryId);
+
+            fetch('/items/batch-category', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData.toString()
+            })
+            .then(r => r.json())
+            .then(data => {
+                bootstrap.Modal.getInstance(document.getElementById('batchCategoryModal')).hide();
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('操作失败: ' + data.message);
+                }
+            })
+            .catch(err => alert('请求失败: ' + err.message));
+        }
+    </script>
+</body>
+</html>

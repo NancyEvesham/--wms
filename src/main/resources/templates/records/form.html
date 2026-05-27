@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${actionType == 'IN'} ? '入库操作' : '出库操作'">出入库操作</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4">
+                        <a class="nav-link" th:classappend="${actionType == 'IN'} ? 'active'"
+                           href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${actionType == 'OUT'} ? 'active'"
+                           href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a>
+                    </li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <h3 class="page-title" th:text="${actionType == 'IN'} ? '入库操作' : '出库操作'"></h3>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="table-container">
+                            <div th:if="${#lists.isEmpty(items)}" class="empty-state">
+                                <i class="bi bi-inbox"></i>
+                                <p>请先在物品管理中添加物品</p>
+                                <a href="/items/add" class="btn btn-primary">添加物品</a>
+                            </div>
+
+                            <form th:if="${!#lists.isEmpty(items)}" th:action="@{/records/process}" method="post" id="stockForm">
+                                <input type="hidden" name="actionType" th:value="${actionType}">
+
+                                <div class="mb-3">
+                                    <label class="form-label">选择物品 <span class="text-danger">*</span></label>
+                                    <div class="autocomplete-wrapper">
+                                        <input type="text" id="itemSearch" class="form-control"
+                                               placeholder="输入名称或编号搜索（如：镜、MC-001）..." autocomplete="off">
+                                        <ul id="itemDropdown" class="autocomplete-dropdown" style="display:none;"></ul>
+                                    </div>
+                                    <input type="hidden" name="itemId" id="itemId">
+                                    <div id="selectedItem" class="selected-item-info" style="display:none;">
+                                        <span class="badge bg-primary" id="selectedItemName"></span>
+                                        <span id="selectedItemStock" class="text-muted ms-2"></span>
+                                        <span id="selectedItemBatch" class="text-muted ms-2"></span>
+                                        <span id="selectedItemExpiry" class="text-muted ms-2"></span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="clearSelection()">清除</button>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">数量 <span class="text-danger">*</span></label>
+                                    <input type="number" name="quantity" class="form-control" required min="1"
+                                           placeholder="请输入数量">
+                                    <div class="form-text" th:if="${actionType == 'OUT'}">出库数量不能超过当前库存</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">操作人 <span class="text-danger">*</span></label>
+                                    <input type="text" name="operator" class="form-control" required maxlength="50"
+                                           placeholder="操作人姓名">
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">批号 <span class="text-danger">*</span></label>
+                                    <input type="text" name="batchNo" class="form-control" required maxlength="100"
+                                           placeholder="如：5062506009">
+                                    <div class="form-text" th:if="${actionType == 'OUT'}">出库时必须填写批号，系统会校验该批号是否存在于入库记录中</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">有效期 <span class="text-danger" th:if="${actionType == 'IN'}">*</span></label>
+                                    <input type="text" name="expirationDate" class="form-control date-auto"
+                                           placeholder="yyyy-MM-dd（如：2025-12-31）"
+                                           pattern="\d{4}-\d{2}-\d{2}"
+                                           th:required="${actionType == 'IN'}">
+                                    <div class="form-text" th:if="${actionType == 'IN'}">入库时必填，有效期不能早于当前日期</div>
+                                    <div class="form-text" th:if="${actionType == 'OUT'}">可选，用于核对该批次有效期</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">备注</label>
+                                    <textarea name="remark" class="form-control" rows="2" maxlength="500"
+                                              placeholder="可选，操作说明"></textarea>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-lg"
+                                            th:classappend="${actionType == 'IN'} ? 'btn-success' : 'btn-warning'">
+                                        <i th:class="${actionType == 'IN'} ? 'bi bi-box-arrow-in-down' : 'bi bi-box-arrow-up'"></i>
+                                        <span th:text="${actionType == 'IN'} ? '确认入库' : '确认出库'"></span>
+                                    </button>
+                                    <a href="/records" class="btn btn-lg btn-secondary">取消</a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- 操作说明 -->
+                    <div class="col-md-6">
+                        <div class="table-container">
+                            <h5 th:text="${actionType == 'IN'} ? '入库说明' : '出库说明'"></h5>
+                            <div th:if="${actionType == 'IN'}">
+                                <ul>
+                                    <li>选择要入库的物品</li>
+                                    <li>填写入库数量（正数）</li>
+                                    <li>确认后系统会自动增加该物品的库存数量</li>
+                                    <li>入库记录将保存在系统中，可随时查看</li>
+                                </ul>
+                            </div>
+                            <div th:if="${actionType == 'OUT'}">
+                                <ul>
+                                    <li>选择要出库的物品</li>
+                                    <li>出库数量不能超过当前库存</li>
+                                    <li>确认后系统会自动扣减该物品的库存数量</li>
+                                    <li>出库记录将保存在系统中，可随时查看</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script th:inline="javascript">
+        var itemData = [(${itemsJson})] || [];
+        // 预处理搜索字段
+        for (var i = 0; i < itemData.length; i++) {
+            itemData[i].search = (itemData[i].name + ' ' + itemData[i].itemCode + ' ' + (itemData[i].batchNo || '')).toLowerCase();
+        }
+    </script>
+    <script>
+        var selectedItem = null;
+        var searchInput = document.getElementById('itemSearch');
+        var dropdown = document.getElementById('itemDropdown');
+        var itemIdField = document.getElementById('itemId');
+        var selectedDiv = document.getElementById('selectedItem');
+
+        // 输入时显示联想下拉
+        searchInput.addEventListener('input', function() {
+            var q = this.value.toLowerCase().trim();
+            if (!q) { hideDropdown(); return; }
+
+            var matches = [];
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].search.indexOf(q) !== -1) {
+                    matches.push(itemData[i]);
+                }
+            }
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = '<li class="autocomplete-item text-muted">无匹配物品</li>';
+                dropdown.style.display = 'block';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < matches.length; i++) {
+                var item = matches[i];
+                html += '<li class="autocomplete-item" data-id="' + item.id + '" ' +
+                        'onclick="selectItem(' + item.id + ')" ' +
+                        'onmouseenter="this.classList.add(\'active\')" ' +
+                        'onmouseleave="this.classList.remove(\'active\')">' +
+                        '<strong>' + escapeHtml(item.name) + '</strong> ' +
+                        '<small class="text-muted">' + escapeHtml(item.itemCode) + '</small> ' +
+                        '<span class="badge bg-secondary float-end">库存: ' + item.stock + '</span>' +
+                        '</li>';
+            }
+            dropdown.innerHTML = html;
+            dropdown.style.display = 'block';
+        });
+
+        searchInput.addEventListener('focus', function() {
+            if (this.value.trim() && !selectedItem) {
+                this.dispatchEvent(new Event('input'));
+            }
+        });
+
+        // 选中物品
+        function selectItem(id) {
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].id === id) {
+                    selectedItem = itemData[i];
+                    break;
+                }
+            }
+            if (!selectedItem) return;
+
+            itemIdField.value = selectedItem.id;
+            searchInput.value = selectedItem.name;
+            document.getElementById('selectedItemName').textContent = selectedItem.name;
+            document.getElementById('selectedItemStock').textContent = '库存: ' + selectedItem.stock;
+            document.getElementById('selectedItemBatch').textContent = selectedItem.batchNo ? '批号: ' + selectedItem.batchNo : '';
+            document.getElementById('selectedItemExpiry').textContent = selectedItem.expirationDate ? '有效期: ' + selectedItem.expirationDate : '';
+            selectedDiv.style.display = 'block';
+            hideDropdown();
+        }
+
+        function clearSelection() {
+            selectedItem = null;
+            itemIdField.value = '';
+            searchInput.value = '';
+            selectedDiv.style.display = 'none';
+            hideDropdown();
+        }
+
+        function hideDropdown() {
+            dropdown.style.display = 'none';
+        }
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // 点击页面其他地方关闭下拉
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                hideDropdown();
+            }
+        });
+
+        // 表单提交时比对批号和有效期（入库和出库均校验）
+        document.getElementById('stockForm').addEventListener('submit', function(e) {
+            var actionType = document.querySelector('input[name="actionType"]').value;
+            var actionLabel = actionType === 'IN' ? '入库' : '出库';
+
+            if (!selectedItem) {
+                e.preventDefault();
+                alert('请先搜索并选择物品');
+                return false;
+            }
+
+            var itemBatchNo = selectedItem.batchNo || '';
+            var itemExpDate = selectedItem.expirationDate || '';
+
+            var enteredBatchNo = document.querySelector('input[name="batchNo"]').value.trim();
+            var expDateInput = document.querySelector('input[name="expirationDate"]');
+            var enteredExpDate = expDateInput ? expDateInput.value : '';
+
+            var mismatches = [];
+            if (itemBatchNo && enteredBatchNo && itemBatchNo !== enteredBatchNo) {
+                mismatches.push('批号：物品管理中为「' + itemBatchNo + '」，本次' + actionLabel + '为「' + enteredBatchNo + '」');
+            }
+            if (itemExpDate && enteredExpDate && itemExpDate !== enteredExpDate) {
+                mismatches.push('有效期：物品管理中为「' + itemExpDate + '」，本次' + actionLabel + '为「' + enteredExpDate + '」');
+            }
+
+            if (mismatches.length > 0) {
+                e.preventDefault();
+                var msg = '⚠️ ' + actionLabel + '信息与物品「' + selectedItem.name + '」当前记录不一致：\n\n';
+                msg += mismatches.join('\n');
+                msg += '\n\n是否跳转到物品管理添加新物品？\n\n点击"确定"→ 前往物品管理添加新物品\n点击"取消"→ 取消本次' + actionLabel + '操作';
+
+                if (confirm(msg)) {
+                    window.location.href = '/items/add';
+                }
+                return false;
+            }
+        });
+
+        // 键盘导航
+        searchInput.addEventListener('keydown', function(e) {
+            var items = dropdown.querySelectorAll('.autocomplete-item');
+            var active = dropdown.querySelector('.autocomplete-item.active');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!active) { items[0] && items[0].classList.add('active'); return; }
+                var next = active.nextElementSibling;
+                if (next) { active.classList.remove('active'); next.classList.add('active'); next.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!active) return;
+                var prev = active.previousElementSibling;
+                if (prev) { active.classList.remove('active'); prev.classList.add('active'); prev.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (active) {
+                    var id = parseInt(active.getAttribute('data-id'));
+                    if (id) selectItem(id);
+                }
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        // 日期自动格式化：输入8位数字自动转为YYYY-MM-DD
+        document.addEventListener('input', function(e) {
+            var t = e.target;
+            if (t.tagName !== 'INPUT') return;
+            if (t.type !== 'date' && t.type !== 'datetime-local' && !t.classList.contains('date-auto')) return;
+            var val = t.value.replace(/[-:\sT]/g, '');
+            if (/^\d{8}/.test(val)) {
+                var d = val.substring(0,4) + '-' + val.substring(4,6) + '-' + val.substring(6,8);
+                if (t.type === 'datetime-local') {
+                    d += val.length > 8 ? 'T' + val.substring(8,10) + ':' + (val.length >= 12 ? val.substring(10,12) : '00') : 'T00:00';
+                }
+                t.value = d;
+            }
+        });
+    </script>
+</body>
+</html>

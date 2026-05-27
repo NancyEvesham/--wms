@@ -1,0 +1,12 @@
+target/
+*.class
+*.jar
+*.mv.db
+*.trace.db
+BOOT-INF/
+/tmp/
+*.log
+.DS_Store
+.idea/
+*.iml
+.vscode/

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'物品详情 - ' + ${item.name}">物品详情</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4"><a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a></li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="/items">物品管理</a></li>
+                        <li class="breadcrumb-item active" th:text="${item.name}">-</li>
+                    </ol>
+                </nav>
+
+                <h3 class="page-title" th:text="${item.name}">物品详情</h3>
+
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="table-container mb-4">
+                            <h5 class="mb-3">基本信息</h5>
+                            <table class="table table-bordered">
+                                <tr><th style="width:120px">物品编号</th><td><code th:text="${item.itemCode}">-</code></td></tr>
+                                <tr><th>物品名称</th><td th:text="${item.name}">-</td></tr>
+                                <tr><th>规格型号</th><td th:text="${item.specification ?: '-'}">-</td></tr>
+                                <tr><th>品牌</th><td th:text="${item.brand ?: '-'}">-</td></tr>
+                                <tr><th>生产厂家</th><td th:text="${item.manufacturer ?: '-'}">-</td></tr>
+                                <tr><th>单位</th><td th:text="${item.unit ?: '-'}">-</td></tr>
+                                <tr><th>捏合码</th><td><code th:text="${item.compositeCode ?: '-'}">-</code></td></tr>
+                                <tr><th>注册证号</th><td th:text="${item.registrationCertNo ?: '-'}">-</td></tr>
+                                <tr><th>批号</th><td><code th:text="${item.batchNo ?: '-'}">-</code></td></tr>
+                                <tr><th>有效期</th><td th:text="${item.expirationDate ?: '-'}">-</td></tr>
+                                <tr><th>所属品类</th><td th:text="${item.category?.name ?: '未分类'}">-</td></tr>
+                                <tr><th>单价</th><td th:text="${#numbers.formatDecimal(item.price, 0, 'COMMA', 2, 'POINT') + ' 元'}">-</td></tr>
+                                <tr>
+                                    <th>当前库存</th>
+                                    <td>
+                                        <span class="badge fs-6" th:classappend="${item.stock <= item.minStockThreshold} ? 'badge-stock-low' : 'badge-stock-ok'"
+                                              th:text="${item.stock}">0</span>
+                                    </td>
+                                </tr>
+                                <tr><th>预警阈值</th><td th:text="${item.minStockThreshold}">10</td></tr>
+                                <tr><th>创建时间</th><td th:text="${#temporals.format(item.createTime, 'yyyy-MM-dd HH:mm:ss')}">-</td></tr>
+                                <tr><th>更新时间</th><td th:text="${#temporals.format(item.updateTime, 'yyyy-MM-dd HH:mm:ss')}">-</td></tr>
+                            </table>
+
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/items/edit/{id}(id=${item.id})}" class="btn btn-primary">编辑</a>
+                                <a th:href="@{/records/in}" class="btn btn-success">入库</a>
+                                <a th:href="@{/records/out}" class="btn btn-warning">出库</a>
+                                <a href="/items" class="btn btn-secondary">返回</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card stat-card" th:classappend="${item.stock <= item.minStockThreshold} ? 'border-danger' : 'border-success'">
+                            <div class="card-body text-center">
+                                <h6 class="card-title text-muted">库存状态</h6>
+                                <div class="stat-value" th:text="${item.stock}">0</div>
+                                <div th:if="${item.stock > item.minStockThreshold}" class="text-success">库存充足</div>
+                                <div th:if="${item.stock > 0 and item.stock <= item.minStockThreshold}" class="text-warning">库存偏低，建议补货</div>
+                                <div th:if="${item.stock == 0}" class="text-danger">已无库存！</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

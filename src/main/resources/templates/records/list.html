@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>出入库记录</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4"><a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a></li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="page-title mb-0"><i class="bi bi-journal-text"></i> 出入库记录</h3>
+                    <div class="d-flex gap-2">
+                        <a href="/records/in" class="btn btn-success"><i class="bi bi-box-arrow-in-down"></i> 入库</a>
+                        <a href="/records/out" class="btn btn-warning"><i class="bi bi-box-arrow-up"></i> 出库</a>
+                    </div>
+                </div>
+
+                <!-- 筛选 -->
+                <form class="search-bar row g-2" method="get" action="/records" id="filterForm">
+                    <div class="col-md-4">
+                        <div class="autocomplete-wrapper">
+                            <input type="text" id="itemSearch" class="form-control"
+                                   placeholder="搜索物品名称或编号联想..." autocomplete="off">
+                            <ul id="itemDropdown" class="autocomplete-dropdown" style="display:none;"></ul>
+                        </div>
+                        <input type="hidden" name="itemId" id="itemId" th:value="${itemId}">
+                    </div>
+                    <div class="col-md-2">
+                        <select name="type" class="form-select">
+                            <option value="">全部类型</option>
+                            <option value="IN" th:selected="${type != null && type.name() == 'IN'}">入库</option>
+                            <option value="OUT" th:selected="${type != null && type.name() == 'OUT'}">出库</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="batchNo" class="form-control" placeholder="批号搜索..."
+                               th:value="${batchNo}">
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-filter"></i> 筛选</button>
+                        <button type="button" class="btn btn-outline-secondary" onclick="clearFilter()">
+                            <i class="bi bi-x-circle"></i> 清除
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="date" name="expStart" class="form-control" placeholder="有效期起始"
+                               th:value="${expStart}">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="date" name="expEnd" class="form-control" placeholder="有效期截止"
+                               th:value="${expEnd}">
+                    </div>
+                </form>
+
+                <!-- 记录列表 -->
+                <div th:if="${!#lists.isEmpty(records)}" class="mb-2 d-flex align-items-center justify-content-between" id="batchBar">
+                    <button type="button" class="btn btn-sm btn-outline-danger" id="batchDeleteBtn" disabled
+                            onclick="batchDelete()">
+                        <i class="bi bi-trash"></i> 批量删除（已选 <span id="selectedCount">0</span> 条）
+                    </button>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="showDeleted" onchange="toggleDeleted()">
+                        <label class="form-check-label" for="showDeleted">显示已删除记录</label>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <div th:if="${#lists.isEmpty(records)}" class="empty-state">
+                        <i class="bi bi-inbox"></i>
+                        <p>暂无出入库记录</p>
+                    </div>
+                    <div th:if="${!#lists.isEmpty(records)}" class="table-responsive">
+                        <table class="table table-hover hide-deleted" id="recordsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:40px;">
+                                        <input type="checkbox" class="form-check-input" id="selectAll"
+                                               onchange="toggleSelectAll(this)">
+                                    </th>
+                                    <th>时间</th>
+                                    <th>物品</th>
+                                    <th>物品编号</th>
+                                    <th>类型</th>
+                                    <th>数量</th>
+                                    <th>批号</th>
+                                    <th>有效期</th>
+                                    <th>操作人</th>
+                                    <th>备注</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="r : ${records}" th:classappend="${r.deleted} ? 'record-deleted'">
+                                    <td>
+                                        <input type="checkbox" th:if="${!r.deleted}" class="form-check-input record-checkbox"
+                                               th:value="${r.id}" onchange="updateBatchDelete()">
+                                    </td>
+                                    <td th:text="${#temporals.format(r.recordTime, 'yyyy-MM-dd HH:mm:ss')}">-</td>
+                                    <td>
+                                        <a th:href="@{/items/detail/{id}(id=${r.item.id})}" th:text="${r.item.name}">-</a>
+                                    </td>
+                                    <td><code th:text="${r.item.itemCode}">-</code></td>
+                                    <td>
+                                        <span class="badge" th:classappend="${r.type.name() == 'IN'} ? 'badge-in' : 'badge-out'"
+                                              th:text="${r.type.name() == 'IN'} ? '入库' : '出库'">-</span>
+                                    </td>
+                                    <td th:text="${r.quantity}">0</td>
+                                    <td><code th:text="${r.batchNo ?: '-'}">-</code></td>
+                                    <td>
+                                        <span th:if="${r.expirationDate != null}"
+                                              th:text="${#temporals.format(r.expirationDate, 'yyyy-MM-dd')}">-</span>
+                                        <span th:if="${r.expirationDate == null}">-</span>
+                                    </td>
+                                    <td th:text="${r.operator ?: '-'}">-</td>
+                                    <td th:text="${r.remark ?: '-'}">-</td>
+                                    <td>
+                                        <a th:if="${!r.deleted}" th:href="@{/records/edit/{id}(id=${r.id})}"
+                                           class="btn btn-sm btn-outline-primary me-1">编辑</a>
+                                        <a th:if="${!r.deleted}" th:href="@{/records/delete/{id}(id=${r.id})}"
+                                           class="btn btn-sm btn-outline-danger"
+                                           onclick="return confirmDelete(this.getAttribute('data-batch'), this.getAttribute('data-name'))"
+                                           th:attr="data-batch=${r.batchNo},data-name=${r.item.name}">删除</a>
+                                        <span th:if="${r.deleted}" class="deleted-countdown">
+                                            <span th:if="${r.remainingDays != null && r.remainingDays > 0}" class="badge bg-warning text-dark">
+                                                <i class="bi bi-hourglass-split"></i> <span th:text="${r.remainingDays}">30</span>天后永久删除
+                                            </span>
+                                            <span th:if="${r.remainingDays != null && r.remainingDays == 0}" class="badge bg-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> 即将永久删除
+                                            </span>
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script th:inline="javascript">
+        var itemData = [(${itemsJson})] || [];
+        for (var i = 0; i < itemData.length; i++) {
+            itemData[i].search = (itemData[i].name + ' ' + itemData[i].itemCode + ' ' + (itemData[i].batchNo || '')).toLowerCase();
+        }
+    </script>
+    <script>
+        var searchInput = document.getElementById('itemSearch');
+        var dropdown = document.getElementById('itemDropdown');
+        var itemIdField = document.getElementById('itemId');
+
+        // 如果有已选物品ID，回显名称
+        (function() {
+            var currentId = itemIdField.value;
+            if (currentId) {
+                for (var i = 0; i < itemData.length; i++) {
+                    if (itemData[i].id == currentId) {
+                        searchInput.value = itemData[i].name + ' (' + itemData[i].itemCode + ')';
+                        break;
+                    }
+                }
+            }
+        })();
+
+        searchInput.addEventListener('input', function() {
+            var q = this.value.toLowerCase().trim();
+            itemIdField.value = '';
+            if (!q) { hideDropdown(); return; }
+
+            var matches = [];
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].search.indexOf(q) !== -1) {
+                    matches.push(itemData[i]);
+                }
+            }
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = '<li class="autocomplete-item text-muted">无匹配物品</li>';
+                dropdown.style.display = 'block';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < matches.length; i++) {
+                var item = matches[i];
+                html += '<li class="autocomplete-item" data-id="' + item.id + '" ' +
+                        'onclick="selectItem(' + item.id + ')" ' +
+                        'onmouseenter="this.classList.add(\'active\')" ' +
+                        'onmouseleave="this.classList.remove(\'active\')">' +
+                        '<strong>' + escapeHtml(item.name) + '</strong> ' +
+                        '<small class="text-muted">' + escapeHtml(item.itemCode) + '</small> ' +
+                        '<span class="badge bg-secondary float-end">库存: ' + item.stock + '</span>' +
+                        '</li>';
+            }
+            dropdown.innerHTML = html;
+            dropdown.style.display = 'block';
+        });
+
+        searchInput.addEventListener('focus', function() {
+            if (this.value.trim() && !itemIdField.value) {
+                this.dispatchEvent(new Event('input'));
+            }
+        });
+
+        function selectItem(id) {
+            var item = null;
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].id == id) { item = itemData[i]; break; }
+            }
+            if (!item) return;
+            itemIdField.value = item.id;
+            searchInput.value = item.name + ' (' + item.itemCode + ')';
+            hideDropdown();
+            document.getElementById('filterForm').submit();
+        }
+
+        function clearFilter() {
+            itemIdField.value = '';
+            searchInput.value = '';
+            // Reset batchNo and date fields to prevent them from being submitted
+            var batchInput = document.querySelector('input[name="batchNo"]');
+            var expStart = document.querySelector('input[name="expStart"]');
+            var expEnd = document.querySelector('input[name="expEnd"]');
+            if (batchInput) batchInput.value = '';
+            if (expStart) expStart.value = '';
+            if (expEnd) expEnd.value = '';
+            window.location.href = '/records';
+        }
+
+        function hideDropdown() {
+            dropdown.style.display = 'none';
+        }
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                hideDropdown();
+            }
+        });
+
+        // 键盘导航
+        searchInput.addEventListener('keydown', function(e) {
+            var items = dropdown.querySelectorAll('.autocomplete-item');
+            var active = dropdown.querySelector('.autocomplete-item.active');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!active) { items[0] && items[0].classList.add('active'); return; }
+                var next = active.nextElementSibling;
+                if (next) { active.classList.remove('active'); next.classList.add('active'); next.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!active) return;
+                var prev = active.previousElementSibling;
+                if (prev) { active.classList.remove('active'); prev.classList.add('active'); prev.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (active) {
+                    var id = parseInt(active.getAttribute('data-id'));
+                    if (id) selectItem(id);
+                }
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        // ---- 批量选择 ----
+        function toggleSelectAll(el) {
+            var checkboxes = document.querySelectorAll('.record-checkbox');
+            for (var i = 0; i < checkboxes.length; i++) {
+                checkboxes[i].checked = el.checked;
+            }
+            updateBatchDelete();
+        }
+
+        function updateBatchDelete() {
+            var checked = document.querySelectorAll('.record-checkbox:checked');
+            var count = checked.length;
+            document.getElementById('selectedCount').textContent = count;
+            document.getElementById('batchDeleteBtn').disabled = count === 0;
+            document.getElementById('selectAll').checked =
+                count > 0 && count === document.querySelectorAll('.record-checkbox').length;
+        }
+
+        function batchDelete() {
+            var checked = document.querySelectorAll('.record-checkbox:checked');
+            if (checked.length === 0) return;
+            if (!confirm('⚠️ 警告：此操作为不可逆操作！\n\n确定要批量删除已选的 ' + checked.length + ' 条记录吗？\n\n删除后这些记录将以灰色显示，30天后将被永久删除且无法恢复。\n库存数量不会恢复。\n\n请慎重考虑后再操作。')) return;
+
+            var form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/records/batch-delete';
+            for (var i = 0; i < checked.length; i++) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'ids';
+                input.value = checked[i].value;
+                form.appendChild(input);
+            }
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        function confirmDelete(batchNo, itemName) {
+            return confirm(
+                '⚠️ 警告：此操作为不可逆操作！\n\n' +
+                '物品：' + itemName + '\n' +
+                '批号：' + batchNo + '\n\n' +
+                '删除后该记录将以灰色显示，30天后将被永久删除且无法恢复。\n' +
+                '库存数量不会恢复。\n' +
+                '请慎重考虑后再操作。\n\n' +
+                '确定要删除这条记录吗？'
+            );
+        }
+
+        function toggleDeleted() {
+            var table = document.getElementById('recordsTable');
+            var checked = document.getElementById('showDeleted').checked;
+            if (checked) {
+                table.classList.remove('hide-deleted');
+            } else {
+                table.classList.add('hide-deleted');
+            }
+        }
+
+        // 日期自动格式化：输入8位数字自动转为YYYY-MM-DD
+        document.addEventListener('input', function(e) {
+            var t = e.target;
+            if (t.tagName !== 'INPUT') return;
+            if (t.type !== 'date' && t.type !== 'datetime-local' && !t.classList.contains('date-auto')) return;
+            var val = t.value.replace(/[-:\sT]/g, '');
+            if (/^\d{8}/.test(val)) {
+                var d = val.substring(0,4) + '-' + val.substring(4,6) + '-' + val.substring(6,8);
+                if (t.type === 'datetime-local') {
+                    d += val.length > 8 ? 'T' + val.substring(8,10) + ':' + (val.length >= 12 ? val.substring(10,12) : '00') : 'T00:00';
+                }
+                t.value = d;
+            }
+        });
+    </script>
+</body>
+</html>

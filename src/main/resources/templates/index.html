@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗物品库存管理系统</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a>
+                    </li>
+                    <li class="nav-item mt-4">
+                        <a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a>
+                    </li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="page-title mb-0"><i class="bi bi-speedometer2"></i> 仪表盘</h3>
+                    <button class="btn btn-outline-success" data-bs-toggle="modal" data-bs-target="#importModal">
+                        <i class="bi bi-file-earmark-excel"></i> 导入 Excel
+                    </button>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-primary text-white">
+                            <div class="card-body">
+                                <h6 class="card-title opacity-75">物品总数</h6>
+                                <div class="stat-value" th:text="${totalItems}">0</div>
+                                <small>种医疗物品</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-warning text-dark">
+                            <div class="card-body">
+                                <h6 class="card-title opacity-75">库存预警</h6>
+                                <div class="stat-value" th:text="${#lists.size(lowStockItems)}">0</div>
+                                <small>种物品低于预警阈值</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-success text-white">
+                            <div class="card-body">
+                                <h6 class="card-title opacity-75">最近操作</h6>
+                                <div class="stat-value" th:text="${#lists.size(recentRecords)}">0</div>
+                                <small>条出入库记录</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-4">
+                        <div class="table-container">
+                            <h5 class="mb-3"><i class="bi bi-exclamation-triangle text-warning"></i> 低库存预警</h5>
+                            <div th:if="${#lists.isEmpty(lowStockItems)}" class="empty-state">
+                                <i class="bi bi-check-circle text-success"></i>
+                                <p>所有物品库存充足</p>
+                            </div>
+                            <table th:if="${!#lists.isEmpty(lowStockItems)}" class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>物品编号</th>
+                                        <th>名称</th>
+                                        <th>库存</th>
+                                        <th>预警阈值</th>
+                                        <th>品类</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="item : ${lowStockItems}">
+                                        <td th:text="${item.itemCode}">-</td>
+                                        <td>
+                                            <a th:href="@{/items/detail/{id}(id=${item.id})}" th:text="${item.name}">-</a>
+                                        </td>
+                                        <td><span class="badge badge-stock-low" th:text="${item.stock}">0</span></td>
+                                        <td th:text="${item.minStockThreshold}">10</td>
+                                        <td th:text="${item.category?.name ?: '未分类'}">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-4">
+                        <div class="table-container">
+                            <h5 class="mb-3"><i class="bi bi-pie-chart text-warning"></i> 品类库存预警（按品类汇总）</h5>
+                            <div th:if="${#lists.isEmpty(lowStockCategories)}" class="empty-state">
+                                <i class="bi bi-check-circle text-success"></i>
+                                <p>所有品类库存充足</p>
+                            </div>
+                            <table th:if="${!#lists.isEmpty(lowStockCategories)}" class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>品类名称</th>
+                                        <th class="text-end">物品数量</th>
+                                        <th class="text-end">总库存</th>
+                                        <th class="text-end">预警阈值</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="cat : ${lowStockCategories}">
+                                        <td th:text="${cat.categoryName}">-</td>
+                                        <td class="text-end" th:text="${cat.itemCount}">0</td>
+                                        <td class="text-end"><span class="badge badge-stock-low" th:text="${cat.totalStock}">0</span></td>
+                                        <td class="text-end" th:text="${cat.threshold}">0</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-4">
+                        <div class="table-container">
+                            <h5 class="mb-3"><i class="bi bi-exclamation-diamond text-danger"></i> 效期预警（90天内过期）</h5>
+                            <div th:if="${#lists.isEmpty(expiringRecords)}" class="empty-state">
+                                <i class="bi bi-check-circle text-success"></i>
+                                <p>暂无即将过期的物品</p>
+                            </div>
+                            <table th:if="${!#lists.isEmpty(expiringRecords)}" class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>物品编号</th>
+                                        <th>物品名称</th>
+                                        <th>批号</th>
+                                        <th>有效期</th>
+                                        <th>剩余天数</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="r : ${expiringRecords}">
+                                        <td><code th:text="${r.itemCode}">-</code></td>
+                                        <td>
+                                            <a th:href="@{/items/detail/{id}(id=${r.itemId})}" th:text="${r.itemName}">-</a>
+                                        </td>
+                                        <td><span class="badge bg-warning text-dark" th:text="${r.batchNo}">-</span></td>
+                                        <td>
+                                            <span class="text-danger" th:text="${#temporals.format(r.expirationDate, 'yyyy-MM-dd')}">-</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-danger" th:text="${r.daysLeft + ' 天'}">-</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-4">
+                        <div class="table-container">
+                            <h5 class="mb-3"><i class="bi bi-graph-up"></i> 月度出入库报表</h5>
+                            <div class="chart-container" style="position:relative; height:320px;">
+                                <canvas id="monthlyChart"></canvas>
+                            </div>
+                            <div id="chartEmpty" class="empty-state" style="display:none;">
+                                <i class="bi bi-inbox"></i>
+                                <p>暂无出入库数据</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-4">
+                        <div class="table-container">
+                            <h5 class="mb-3"><i class="bi bi-clock-history"></i> 最近出入库记录</h5>
+                            <div th:if="${#lists.isEmpty(recentRecords)}" class="empty-state">
+                                <i class="bi bi-inbox"></i>
+                                <p>暂无出入库记录</p>
+                            </div>
+                            <table th:if="${!#lists.isEmpty(recentRecords)}" class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>时间</th>
+                                        <th>物品</th>
+                                        <th>类型</th>
+                                        <th>数量</th>
+                                        <th>操作人</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="r : ${recentRecords}">
+                                        <td th:text="${#temporals.format(r.recordTime, 'MM-dd HH:mm')}">-</td>
+                                        <td th:text="${r.item.name}">-</td>
+                                        <td>
+                                            <span class="badge" th:classappend="${r.type.name() == 'IN'} ? 'badge-in' : 'badge-out'"
+                                                  th:text="${r.type.name() == 'IN'} ? '入库' : '出库'">-</span>
+                                        </td>
+                                        <td th:text="${r.quantity}">0</td>
+                                        <td th:text="${r.operator}">-</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据存储位置 -->
+                <div class="mt-4 text-muted small">
+                    <i class="bi bi-folder2"></i> 数据存储位置：<code th:text="${dataPath}">C:\Users\用户名\medical-inventory-data\</code>
+                    <span class="ms-2">（版本升级时此目录数据自动保留，升级后自动迁移）</span>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div class="modal fade" id="importModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-file-earmark-excel"></i> Excel 批量导入（物品 + 出入库记录）</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> 支持导入库存 Excel 的「入库」和「出库」Sheet。系统自动识别表头和数据区段。
+                        <div class="mt-2 small">
+                            <strong>物品字段：</strong>
+                            <span class="badge bg-secondary">捏合码</span>
+                            <span class="badge bg-secondary">产品名称</span>
+                            <span class="badge bg-secondary">规格</span>
+                            <span class="badge bg-secondary">库存</span>
+                            <span class="badge bg-secondary">单位</span>
+                            <span class="badge bg-secondary">批号</span>
+                            <span class="badge bg-secondary">效期</span>
+                            <span class="badge bg-secondary">注册证号</span>
+                            <span class="badge bg-secondary">生产厂家</span>
+                            <br>
+                            <strong>记录字段：</strong>
+                            <span class="badge bg-secondary">日期</span>
+                            <span class="badge bg-secondary">产品名称</span>
+                            <span class="badge bg-secondary">出库数</span>
+                            <span class="badge bg-secondary">出库之前数</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">选择 Excel 文件（.xlsx）</label>
+                        <input type="file" id="excelFile" class="form-control" accept=".xls,.xlsx">
+                    </div>
+                    <div id="importResult" style="display:none;">
+                        <hr>
+                        <div id="importResultContent"></div>
+                    </div>
+                    <div class="text-center d-none" id="importSpinner">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <p class="mt-2">正在导入...</p>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" class="btn btn-success" id="importBtn" onclick="doImport()">
+                        <i class="bi bi-upload"></i> 开始导入
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script th:src="@{/webjars/chart.js/4.4.0/dist/chart.umd.js}"></script>
+    <script>
+        fetch('/api/monthly-item-stats')
+            .then(response => response.json())
+            .then(data => {
+                var inbound = data.inbound || [];
+                var outbound = data.outbound || [];
+                if (inbound.length === 0 && outbound.length === 0) {
+                    document.getElementById('monthlyChart').style.display = 'none';
+                    document.getElementById('chartEmpty').style.display = 'block';
+                    return;
+                }
+
+                var nameSet = new Set();
+                inbound.forEach(function(d) { nameSet.add(d.name); });
+                outbound.forEach(function(d) { nameSet.add(d.name); });
+                var names = Array.from(nameSet);
+
+                var inMap = {};
+                inbound.forEach(function(d) { inMap[d.name] = d.qty; });
+                var outMap = {};
+                outbound.forEach(function(d) { outMap[d.name] = d.qty; });
+
+                var inData = names.map(function(n) { return inMap[n] || 0; });
+                var outData = names.map(function(n) { return outMap[n] || 0; });
+
+                var allQtys = inData.concat(outData);
+                var maxQty = Math.max.apply(null, allQtys);
+                if (maxQty === 0) maxQty = 1;
+                var barWidths = names.map(function(_, i) {
+                    var m = Math.max(inData[i], outData[i]);
+                    return Math.max(12, Math.round(m / maxQty * 35));
+                });
+
+                new Chart(document.getElementById('monthlyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: names,
+                        datasets: [
+                            {
+                                label: '入库',
+                                data: inData,
+                                backgroundColor: '#0d6efd',
+                                borderColor: '#0b5ed7',
+                                borderWidth: 1,
+                                barThickness: barWidths
+                            },
+                            {
+                                label: '出库',
+                                data: outData,
+                                backgroundColor: '#ffc107',
+                                borderColor: '#e0a800',
+                                borderWidth: 1,
+                                barThickness: barWidths
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'top' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        return (ctx.dataset.label === '入库' ? '入库' : '出库') + ': ' + ctx.parsed.y + ' 件';
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: '数量（件）' },
+                                ticks: { stepSize: 1 }
+                            },
+                            x: {
+                                title: { display: true, text: data.month + ' 各物品出入库量' },
+                                ticks: { maxRotation: 45, minRotation: 0 }
+                            }
+                        }
+                    }
+                });
+            })
+            .catch(err => {
+                console.error('Failed to load chart data:', err);
+                document.getElementById('monthlyChart').style.display = 'none';
+                document.getElementById('chartEmpty').style.display = 'block';
+            });
+    </script>
+    <script>
+        function doImport() {
+            var fileInput = document.getElementById('excelFile');
+            var file = fileInput.files[0];
+            if (!file) {
+                alert('请先选择 Excel 文件');
+                return;
+            }
+            if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
+                alert('仅支持 .xls 或 .xlsx 格式的 Excel 文件');
+                return;
+            }
+
+            var btn = document.getElementById('importBtn');
+            var spinner = document.getElementById('importSpinner');
+            var result = document.getElementById('importResult');
+            var resultContent = document.getElementById('importResultContent');
+
+            btn.disabled = true;
+            spinner.classList.remove('d-none');
+            result.style.display = 'none';
+
+            var formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/items/import', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => {
+                    btn.disabled = false;
+                    spinner.classList.add('d-none');
+                    result.style.display = 'block';
+
+                    if (!data.success) {
+                        resultContent.innerHTML = '<div class="alert alert-danger">' + data.message + '</div>';
+                        return;
+                    }
+
+                    var total = (data.importedItems || 0) + (data.importedInRecords || 0) + (data.importedOutRecords || 0);
+                    var html = '<div class="alert alert-success">';
+                    html += '<strong><i class="bi bi-check-circle"></i> 导入完成</strong><br>';
+                    html += '物品: <strong>' + (data.importedItems || 0) + '</strong> 种 &nbsp;|&nbsp; ';
+                    html += '入库记录: <strong>' + (data.importedInRecords || 0) + '</strong> 条 &nbsp;|&nbsp; ';
+                    html += '出库记录: <strong>' + (data.importedOutRecords || 0) + '</strong> 条';
+                    if (total === 0) {
+                        html += '<br><small class="text-muted">没有新数据可导入（物品可能已存在）</small>';
+                    } else {
+                        html += '<br><small class="text-muted">核对完毕后可关闭弹窗并 <a href="javascript:location.reload()" class="text-primary">刷新页面</a></small>';
+                    }
+                    html += '</div>';
+
+                    if (data.unmatchedHeaders && data.unmatchedHeaders.length > 0) {
+                        html += '<div class="alert alert-warning"><strong>未识别的表头（导入为 null）：</strong> ';
+                        html += data.unmatchedHeaders.map(function(h) { return '「' + h + '」' }).join('、');
+                        html += '</div>';
+                    }
+
+                    if (data.errors && data.errors.length > 0) {
+                        html += '<div class="alert alert-warning"><strong>警告/错误：</strong><ul class="mb-0 mt-1 small">';
+                        data.errors.forEach(function(e) { html += '<li>' + e + '</li>' });
+                        html += '</ul></div>';
+                    }
+
+                    if (data.skippedRows && data.skippedRows.length > 0) {
+                        html += '<div class="alert alert-secondary mt-2">';
+                        html += '<strong><i class="bi bi-skip-forward"></i> 未导入的行（共 ' + data.skippedRows.length + ' 行）：</strong>';
+                        html += '<div class="table-responsive mt-2" style="max-height:300px;overflow-y:auto;">';
+                        html += '<table class="table table-sm table-bordered small mb-0">';
+                        html += '<thead class="table-secondary"><tr>';
+                        html += '<th>Sheet</th><th>行号</th><th>跳过原因</th><th>该行数据</th>';
+                        html += '</tr></thead><tbody>';
+
+                        data.skippedRows.forEach(function(sr) {
+                            html += '<tr>';
+                            html += '<td class="text-nowrap">' + sr.sheet + '</td>';
+                            html += '<td class="text-nowrap text-center">' + (sr.row > 0 ? '第' + sr.row + '行' : '-') + '</td>';
+                            html += '<td class="text-danger">' + sr.reason + '</td>';
+                            var cellHtml = [];
+                            if (sr.rowData) {
+                                Object.keys(sr.rowData).forEach(function(k) {
+                                    cellHtml.push('<span class="badge bg-light text-dark me-1 mb-1">' + k + ': ' + sr.rowData[k] + '</span>');
+                                });
+                            }
+                            html += '<td>' + (cellHtml.length > 0 ? cellHtml.join('') : '<span class="text-muted">无数据</span>') + '</td>';
+                            html += '</tr>';
+                        });
+
+                        html += '</tbody></table></div></div>';
+                    }
+
+                    resultContent.innerHTML = html;
+                })
+                .catch(err => {
+                    btn.disabled = false;
+                    spinner.classList.add('d-none');
+                    result.style.display = 'block';
+                    resultContent.innerHTML = '<div class="alert alert-danger">导入失败: ' + err.message + '</div>';
+                });
+        }
+    </script>
+</body>
+</html>

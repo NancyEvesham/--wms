@@ -1,0 +1,215 @@
+body {
+    background-color: #f5f7fa;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1030;
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.25rem;
+}
+
+.sidebar {
+    background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+    padding-top: 1rem;
+    position: sticky;
+    top: 56px;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+}
+
+.sidebar .nav-link {
+    color: rgba(255,255,255,0.8);
+    padding: 0.75rem 1.25rem;
+    border-radius: 8px;
+    margin: 0.25rem 0.75rem;
+    transition: all 0.2s;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+    color: #fff;
+    background: rgba(255,255,255,0.15);
+}
+
+.sidebar .nav-link i {
+    margin-right: 0.5rem;
+}
+
+.stat-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    transition: transform 0.2s;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+}
+
+.stat-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+}
+
+.table-container {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    padding: 1.5rem;
+}
+
+.badge-stock-low {
+    background-color: #fde8e8;
+    color: #c81e1e;
+}
+
+.badge-stock-ok {
+    background-color: #def7ec;
+    color: #03543f;
+}
+
+.badge-in {
+    background-color: #def7ec;
+    color: #03543f;
+}
+
+.badge-out {
+    background-color: #fde8e8;
+    color: #c81e1e;
+}
+
+.badge-expiring {
+    background-color: #fff3cd;
+    color: #856404;
+    font-weight: 600;
+}
+
+.record-deleted {
+    opacity: 0.45;
+    background-color: #f1f3f5 !important;
+}
+
+.record-deleted td {
+    color: #adb5bd !important;
+    text-decoration: line-through;
+}
+
+/* 默认隐藏已删除记录 */
+#recordsTable.hide-deleted .record-deleted {
+    display: none;
+}
+
+.deleted-countdown .badge {
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.search-bar {
+    background: #fff;
+    border-radius: 12px;
+    padding: 1.25rem;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    margin-bottom: 1.5rem;
+}
+
+.btn {
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.form-control, .form-select {
+    border-radius: 8px;
+}
+
+.page-title {
+    font-weight: 700;
+    color: #1e3c72;
+    margin-bottom: 1.5rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: #9ca3af;
+}
+
+.empty-state i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+}
+
+/* 搜索联想下拉 */
+.autocomplete-wrapper {
+    position: relative;
+}
+
+.autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1050;
+    max-height: 280px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.autocomplete-item {
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 0.95rem;
+    transition: background 0.1s;
+}
+
+.autocomplete-item:last-child {
+    border-bottom: none;
+}
+
+.autocomplete-item:hover,
+.autocomplete-item.active {
+    background: #e8f0fe;
+    color: #1a73e8;
+}
+
+.selected-item-info {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* 物品管理表格：文字横排不换行 */
+.items-table {
+    font-size: 0.78rem;
+    width: max-content;
+    min-width: 100%;
+}
+
+.items-table th,
+.items-table td {
+    vertical-align: middle;
+}
+
+.items-table .col-name { min-width: 100px; }
+.items-table .col-spec { min-width: 80px; }
+.items-table .col-code { min-width: 100px; }
+.items-table .col-cert { min-width: 140px; }
+.items-table .col-batch { min-width: 90px; }
+.items-table .col-actions { min-width: 210px; }

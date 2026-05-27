@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>编辑出入库记录</title>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/5.3.3/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/1.13.1/font/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <span class="navbar-brand"><i class="bi bi-heart-pulse"></i> 医疗物品库存管理系统</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar d-none d-md-block">
+                <ul class="nav flex-column">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="bi bi-speedometer2"></i> 仪表盘</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/categories"><i class="bi bi-grid"></i> 品类管理</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/items"><i class="bi bi-box-seam"></i> 物品管理</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/records"><i class="bi bi-journal-text"></i> 出入库记录</a></li>
+                    <li class="nav-item mt-4"><a class="nav-link" href="/records/in"><i class="bi bi-box-arrow-in-down"></i> 入库操作</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/records/out"><i class="bi bi-box-arrow-up"></i> 出库操作</a></li>
+                </ul>
+            </div>
+
+            <main class="col-md-10 ms-sm-auto px-4 py-4">
+                <h3 class="page-title"><i class="bi bi-pencil-square"></i> 编辑出入库记录</h3>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="table-container">
+                            <form th:action="@{/records/update}" method="post" id="editForm">
+                                <input type="hidden" name="id" th:value="${record.id}">
+
+                                <!-- 物品选择 -->
+                                <div class="mb-3">
+                                    <label class="form-label">物品 <span class="text-danger">*</span></label>
+                                    <div class="autocomplete-wrapper">
+                                        <input type="text" id="itemSearch" class="form-control"
+                                               placeholder="输入名称或编号搜索..." autocomplete="off"
+                                               th:value="${record.item.name + ' (' + record.item.itemCode + ')'}">
+                                        <ul id="itemDropdown" class="autocomplete-dropdown" style="display:none;"></ul>
+                                    </div>
+                                    <input type="hidden" name="itemId" id="itemId" th:value="${record.item.id}">
+                                    <div id="selectedItem" class="selected-item-info">
+                                        <span class="badge bg-primary" id="selectedItemName" th:text="${record.item.name}"></span>
+                                        <span id="selectedItemStock" class="text-muted ms-2">库存: <span th:text="${record.item.stock}">0</span></span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="clearSelection()">清除</button>
+                                    </div>
+                                </div>
+
+                                <!-- 类型 -->
+                                <div class="mb-3">
+                                    <label class="form-label">类型 <span class="text-danger">*</span></label>
+                                    <select name="actionType" class="form-select" required>
+                                        <option value="IN" th:selected="${record.type.name() == 'IN'}">入库</option>
+                                        <option value="OUT" th:selected="${record.type.name() == 'OUT'}">出库</option>
+                                    </select>
+                                </div>
+
+                                <!-- 数量 -->
+                                <div class="mb-3">
+                                    <label class="form-label">数量 <span class="text-danger">*</span></label>
+                                    <input type="number" name="quantity" class="form-control" required min="1"
+                                           th:value="${record.quantity}">
+                                </div>
+
+                                <!-- 操作时间 -->
+                                <div class="mb-3">
+                                    <label class="form-label">操作时间 <span class="text-danger">*</span></label>
+                                    <input type="datetime-local" name="recordTime" class="form-control" required
+                                           th:value="${#temporals.format(record.recordTime, 'yyyy-MM-dd') + 'T' + #temporals.format(record.recordTime, 'HH:mm')}">
+                                </div>
+
+                                <!-- 操作人 -->
+                                <div class="mb-3">
+                                    <label class="form-label">操作人 <span class="text-danger">*</span></label>
+                                    <input type="text" name="operator" class="form-control" required maxlength="50"
+                                           th:value="${record.operator}">
+                                </div>
+
+                                <!-- 批号 -->
+                                <div class="mb-3">
+                                    <label class="form-label">批号 <span class="text-danger">*</span></label>
+                                    <input type="text" name="batchNo" class="form-control" required maxlength="100"
+                                           th:value="${record.batchNo}">
+                                </div>
+
+                                <!-- 有效期 -->
+                                <div class="mb-3">
+                                    <label class="form-label">有效期</label>
+                                    <input type="date" name="expirationDate" class="form-control"
+                                           th:value="${record.expirationDate != null ? #temporals.format(record.expirationDate, 'yyyy-MM-dd') : ''}">
+                                </div>
+
+                                <!-- 备注 -->
+                                <div class="mb-3">
+                                    <label class="form-label">备注</label>
+                                    <textarea name="remark" class="form-control" rows="2" maxlength="500"
+                                              th:text="${record.remark}"></textarea>
+                                </div>
+
+                                <div class="d-flex gap-2">
+                                    <button type="submit" class="btn btn-lg btn-primary">
+                                        <i class="bi bi-check-lg"></i> 保存修改
+                                    </button>
+                                    <a href="/records" class="btn btn-lg btn-secondary">取消</a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="table-container">
+                            <h5>编辑说明</h5>
+                            <ul>
+                                <li>所有字段均可修改，包括物品、类型、数量</li>
+                                <li><strong>库存会自动调整：</strong>系统先撤销原记录对库存的影响，再应用新值</li>
+                                <li>修改为出库时，会校验库存是否足够</li>
+                                <li>物品、类型、数量变更均会影响对应物品的库存</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script th:src="@{/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js}"></script>
+    <script th:inline="javascript">
+        var itemData = [(${itemsJson})] || [];
+        for (var i = 0; i < itemData.length; i++) {
+            itemData[i].search = (itemData[i].name + ' ' + itemData[i].itemCode + ' ' + (itemData[i].batchNo || '')).toLowerCase();
+        }
+    </script>
+    <script>
+        var selectedItem = null;
+        var searchInput = document.getElementById('itemSearch');
+        var dropdown = document.getElementById('itemDropdown');
+        var itemIdField = document.getElementById('itemId');
+        var selectedDiv = document.getElementById('selectedItem');
+
+        // 初始化已选物品
+        (function() {
+            var initId = parseInt(itemIdField.value);
+            if (initId) {
+                for (var i = 0; i < itemData.length; i++) {
+                    if (itemData[i].id === initId) {
+                        selectedItem = itemData[i];
+                        break;
+                    }
+                }
+            }
+        })();
+
+        searchInput.addEventListener('input', function() {
+            var q = this.value.toLowerCase().trim();
+            itemIdField.value = '';
+            if (!q) { hideDropdown(); return; }
+
+            var matches = [];
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].search.indexOf(q) !== -1) {
+                    matches.push(itemData[i]);
+                }
+            }
+
+            if (matches.length === 0) {
+                dropdown.innerHTML = '<li class="autocomplete-item text-muted">无匹配物品</li>';
+                dropdown.style.display = 'block';
+                return;
+            }
+
+            var html = '';
+            for (var i = 0; i < matches.length; i++) {
+                var item = matches[i];
+                html += '<li class="autocomplete-item" data-id="' + item.id + '" ' +
+                        'onclick="selectItem(' + item.id + ')" ' +
+                        'onmouseenter="this.classList.add(\'active\')" ' +
+                        'onmouseleave="this.classList.remove(\'active\')">' +
+                        '<strong>' + escapeHtml(item.name) + '</strong> ' +
+                        '<small class="text-muted">' + escapeHtml(item.itemCode) + '</small> ' +
+                        '<span class="badge bg-secondary float-end">库存: ' + item.stock + '</span>' +
+                        '</li>';
+            }
+            dropdown.innerHTML = html;
+            dropdown.style.display = 'block';
+        });
+
+        searchInput.addEventListener('focus', function() {
+            if (this.value.trim() && !selectedItem) {
+                this.dispatchEvent(new Event('input'));
+            }
+        });
+
+        function selectItem(id) {
+            for (var i = 0; i < itemData.length; i++) {
+                if (itemData[i].id === id) {
+                    selectedItem = itemData[i];
+                    break;
+                }
+            }
+            if (!selectedItem) return;
+
+            itemIdField.value = selectedItem.id;
+            searchInput.value = selectedItem.name + ' (' + selectedItem.itemCode + ')';
+            document.getElementById('selectedItemName').textContent = selectedItem.name;
+            document.getElementById('selectedItemStock').innerHTML = '库存: <span>' + selectedItem.stock + '</span>';
+            hideDropdown();
+        }
+
+        function clearSelection() {
+            selectedItem = null;
+            itemIdField.value = '';
+            searchInput.value = '';
+            hideDropdown();
+        }
+
+        function hideDropdown() {
+            dropdown.style.display = 'none';
+        }
+
+        function escapeHtml(str) {
+            var div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                hideDropdown();
+            }
+        });
+
+        searchInput.addEventListener('keydown', function(e) {
+            var items = dropdown.querySelectorAll('.autocomplete-item');
+            var active = dropdown.querySelector('.autocomplete-item.active');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!active) { items[0] && items[0].classList.add('active'); return; }
+                var next = active.nextElementSibling;
+                if (next) { active.classList.remove('active'); next.classList.add('active'); next.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!active) return;
+                var prev = active.previousElementSibling;
+                if (prev) { active.classList.remove('active'); prev.classList.add('active'); prev.scrollIntoView({block:'nearest'}); }
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (active) {
+                    var id = parseInt(active.getAttribute('data-id'));
+                    if (id) selectItem(id);
+                }
+            } else if (e.key === 'Escape') {
+                hideDropdown();
+            }
+        });
+
+        // 表单提交校验
+        document.getElementById('editForm').addEventListener('submit', function(e) {
+            if (!itemIdField.value) {
+                e.preventDefault();
+                alert('请先搜索并选择物品');
+            }
+        });
+
+        // 日期自动格式化：输入8位数字自动转为YYYY-MM-DD
+        document.addEventListener('input', function(e) {
+            var t = e.target;
+            if (t.tagName !== 'INPUT') return;
+            if (t.type !== 'date' && t.type !== 'datetime-local' && !t.classList.contains('date-auto')) return;
+            var val = t.value.replace(/[-:\sT]/g, '');
+            if (/^\d{8}/.test(val)) {
+                var datePart = val.substring(0,4) + '-' + val.substring(4,6) + '-' + val.substring(6,8);
+                if (t.type === 'datetime-local') {
+                    datePart += val.length > 8 ? 'T' + val.substring(8,10) + ':' + (val.length >= 12 ? val.substring(10,12) : '00') : 'T00:00';
+                }
+                t.value = datePart;
+            }
+        });
+    </script>
+</body>
+</html>
